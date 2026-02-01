@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Public Service Premium</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root { --primary: #00b894; --dark: #121212; --danger: #ff4757; --warning: #ffa502; }
+        body { margin: 0; font-family: 'Segoe UI', sans-serif; background: #f4f7f6; overflow-x: hidden; }
+        .app-container { max-width: 500px; margin: auto; min-height: 100vh; background: white; position: relative; }
+        
+        /* Utility */
+        .hidden { display: none !important; }
+        .card { background: white; border-radius: 15px; padding: 20px; box-shadow: 0 5px 15px rgba(0,0,0,0.08); margin: 15px; }
+        .btn { width: 100%; padding: 15px; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; transition: 0.3s; }
+        .btn-primary { background: var(--primary); color: white; }
+        .input-group { margin-bottom: 15px; }
+        .input-group input, .input-group select { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; }
+
+        /* Searching Animation */
+        .searching-box { text-align: center; padding: 50px 20px; }
+        .radar { width: 100px; height: 100px; border: 5px solid var(--primary); border-radius: 50%; margin: 0 auto 20px; border-top-color: transparent; animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Incoming Ride Popup */
+        .incoming-ride { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: var(--dark); color: white; z-index: 9999; padding: 30px; text-align: center; }
+        .ring { animation: pulse 1s infinite; font-size: 50px; color: var(--primary); }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.2); } 100% { transform: scale(1); } }
+
+        /* Navigation */
+        .nav { position: fixed; bottom: 0; width: 100%; max-width: 500px; display: flex; background: white; border-top: 1px solid #eee; padding: 10px 0; z-index: 1000; }
+        .nav-item { flex: 1; text-align: center; font-size: 12px; color: #888; cursor: pointer; }
+        .nav-item.active { color: var(--primary); }
+
+        /* Wallet Section */
+        .wallet-card { background: linear-gradient(135deg, #2d3436, #000); color: white; padding: 20px; border-radius: 15px; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    
+    <div style="background: var(--dark); color:white; padding: 20px; display: flex; justify-content: space-between; align-items: center;">
+        <h3 style="margin:0">Public Service Pro</h3>
+        <i class="fa-solid fa-headset" onclick="showScreen('support')"></i>
+    </div>
+
+    <div id="home-screen" class="screen">
+        <div class="card" style="background: var(--primary); color: white;">
+            <h2>কোথায় যেতে চান?</h2>
+            <p>সেরা রেটে গাড়ি বুক করুন।</p>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px;">
+            <div class="card" onclick="startBooking('Toto', 10)" style="text-align:center; margin:0;"><i class="fa-solid fa-van-shuttle fa-2x"></i><br>টোটো</div>
+            <div class="card" onclick="startBooking('Bike', 7)" style="text-align:center; margin:0;"><i class="fa-solid fa-motorcycle fa-2x"></i><br>বাইক</div>
+        </div>
+    </div>
+
+    <div id="searching-screen" class="screen hidden">
+        <div class="searching-box">
+            <div class="radar"></div>
+            <h3>ড্রাইভার খোঁজা হচ্ছে...</h3>
+            <p>অনুগ্রহ করে অপেক্ষা করুন, আমরা আপনার আশেপাশে গাড়ি খুঁজছি।</p>
+            <button class="btn" style="background: #eee;" onclick="location.reload()">বাতিল করুন</button>
+        </div>
+    </div>
+
+    <div id="reg-screen" class="screen hidden">
+        <div class="card">
+            <h3>ড্রাইভার পার্টনার জয়েনিং</h3>
+            <div class="input-group"><input type="text" id="dName" placeholder="সম্পূর্ণ নাম"></div>
+            <div class="input-group"><input type="number" id="dPhone" placeholder="ফোন নম্বর"></div>
+            <div class="input-group"><input type="text" id="dVehNo" placeholder="গাড়ির নম্বর (RC No)"></div>
+            <div class="input-group"><input type="text" id="dAadhar" placeholder="আধার কার্ড নম্বর"></div>
+            <div class="input-group">
+                <select id="dVehType">
+                    <option value="Toto">Toto</option>
+                    <option value="Bike">Bike</option>
+                </select>
+            </div>
+            <button class="btn btn-primary" onclick="registerDriver()">রেজিস্ট্রেশন করুন</button>
+        </div>
+    </div>
+
+    <div id="driver-dash-screen" class="screen hidden">
+        <div id="pending-msg" class="card hidden" style="background: var(--warning);">
+            <h4>আইডি পেন্ডিং ⏳</h4>
+            <p>আপনার ডকুমেন্ট জমা হয়েছে। অ্যাডমিন থেকে এক্টিভেট করার পর ভাড়া পাবেন। যোগাযোগ: 6289071110</p>
+        </div>
+        <div id="active-dash" class="hidden">
+            <div class="card wallet-card">
+                <small>টুডে'স আর্নিং</small>
+                <h1 id="todayEarning">৳ 0.00</h1>
+                <p id="totalRides">মোট রাইড: 0</p>
+            </div>
+            <h4 style="padding: 0 20px;">অনলাইন স্ট্যাটাস: <span style="color: var(--primary);">একটিভ ✅</span></h4>
+        </div>
+    </div>
+
+    <div id="admin-screen" class="screen hidden">
+        <div class="card" style="background: #0984e3; color: white;">
+            <h3>মাস্টার অ্যাডমিন কন্ট্রোল</h3>
+        </div>
+        <div id="adminDriverList" style="padding-bottom: 50px;"></div>
+    </div>
+
+    <div id="support-screen" class="screen hidden">
+        <div class="card">
+            <h3>সহায়তা কেন্দ্র</h3>
+            <p>যেকোনো সমস্যার জন্য কল করুন:</p>
+            <button class="btn btn-primary" onclick="window.location.href='tel:6289071110'">Call Admin</button>
+        </div>
+    </div>
+
+    <div id="incoming-ride-ui" class="incoming-ride hidden">
+        <div class="ring"><i class="fa-solid fa-phone-volume"></i></div>
+        <h2 style="margin-top: 20px;">নতুন ভাড়া এসেছে!</h2>
+        <div class="card" style="color: black; text-align: left;">
+            <p id="rideLoc">লোকেশন: </p>
+            <p id="rideDist">দূরত্ব: ১০ মাইল </p>
+            <h3 id="ridePrice">ভাড়া: ৳ ১০০</h3>
+        </div>
+        <button class="btn btn-primary" id="acceptBtn" style="background: #2ecc71; margin-bottom: 10px;">একসেপ্ট করুন</button>
+        <button class="btn" style="background: var(--danger); color: white;" onclick="closeIncoming()">ইগনোর করুন</button>
+    </div>
+
+    <div class="nav">
+        <div class="nav-item active" onclick="showScreen('home')"><i class="fa-solid fa-house"></i><br>হোম</div>
+        <div class="nav-item" onclick="checkDriverStatus()"><i class="fa-solid fa-car"></i><br>ড্রাইভার</div>
+        <div class="nav-item" onclick="promptAdmin()"><i class="fa-solid fa-user-shield"></i><br>অ্যাডমিন</div>
+    </div>
+
+</div>
+
+<audio id="rideTone" loop src="https://assets.mixkit.co/active_storage/sfx/2513/2513-preview.mp3"></audio>
+
+<script>
+    // Firebase Config
+    const firebaseConfig = {
+        apiKey: "AIzaSyAsm8u_mH_rX0hQ7L6lS2l_N3u7Z9j9f0",
+        databaseURL: "https://public-service-11054-default-rtdb.firebaseio.com",
+        projectId: "public-service-11054"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    let myPhone = localStorage.getItem('userPhone');
+    let isDriver = localStorage.getItem('isDriver');
+
+    // Navigation
+    function showScreen(id) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+        document.getElementById(id + '-screen').classList.remove('hidden');
+    }
+
+    // Driver Registration
+    function registerDriver() {
+        const data = {
+            name: document.getElementById('dName').value,
+            phone: document.getElementById('dPhone').value,
+            vehNo: document.getElementById('dVehNo').value,
+            aadhar: document.getElementById('dAadhar').value,
+            type: document.getElementById('dVehType').value,
+            status: 'pending', // Default pending
+            wallet: 0,
+            rides: 0
+        };
+        if(data.name && data.phone) {
+            db.ref('drivers/' + data.phone).set(data);
+            localStorage.setItem('userPhone', data.phone);
+            localStorage.setItem('isDriver', 'true');
+            alert("রেজিস্ট্রেশন সফল! এখন অ্যাডমিন এপ্রুভালের জন্য অপেক্ষা করুন।");
+            location.reload();
+        }
+    }
+
+    function checkDriverStatus() {
+        if(!myPhone || isDriver !== 'true') {
+            showScreen('reg');
+            return;
+        }
+        db.ref('drivers/' + myPhone).on('value', s => {
+            const d = s.val();
+            showScreen('driver-dash');
+            if(d.status === 'pending') {
+                document.getElementById('pending-msg').classList.remove('hidden');
+                document.getElementById('active-dash').classList.add('hidden');
+            } else {
+                document.getElementById('pending-msg').classList.add('hidden');
+                document.getElementById('active-dash').classList.remove('hidden');
+                document.getElementById('todayEarning').innerText = '৳ ' + d.wallet;
+                document.getElementById('totalRides').innerText = 'মোট রাইড: ' + d.rides;
+                listenForRides(d.type);
+            }
+        });
+    }
+
+    // Customer Booking
+    function startBooking(type, rate) {
+        const ph = prompt("আপনার ফোন নম্বর দিন:");
+        const loc = prompt("কোথায় যাবেন? (ঠিকানা লিখুন)");
+        if(ph && loc) {
+            showScreen('searching');
+            const rideId = Date.now();
+            db.ref('rides/' + rideId).set({
+                id: rideId,
+                customer: ph,
+                location: loc,
+                type: type,
+                status: 'searching',
+                price: rate * 5 // Demo logic
+            });
+            // Auto-cancel if no driver takes in 30 sec
+            setTimeout(() => {
+                alert("দুঃখিত, বর্তমানে কোনো ড্রাইভার পাওয়া যায়নি।");
+                location.reload();
+            }, 30000);
+        }
+    }
+
+    // Driver Side: Listen for Rides
+    function listenForRides(myType) {
+        db.ref('rides').on('child_added', s => {
+            const ride = s.val();
+            if(ride.status === 'searching' && ride.type === myType) {
+                document.getElementById('rideLoc').innerText = "লোকেশন: " + ride.location;
+                document.getElementById('ridePrice').innerText = "ভাড়া: ৳ " + ride.price;
+                document.getElementById('incoming-ride-ui').classList.remove('hidden');
+                document.getElementById('rideTone').play();
+                
+                document.getElementById('acceptBtn').onclick = () => {
+                    db.ref('rides/' + ride.id).update({ status: 'accepted', driver: myPhone });
+                    // Update wallet (example)
+                    db.ref('drivers/' + myPhone).transaction(d => {
+                        if(d) { d.wallet += ride.price; d.rides += 1; }
+                        return d;
+                    });
+                    alert("আপনি ভাড়াটি একসেপ্ট করেছেন! কাস্টমারের সাথে কথা বলুন: " + ride.customer);
+                    closeIncoming();
+                };
+            }
+        });
+    }
+
+    function closeIncoming() {
+        document.getElementById('incoming-ride-ui').classList.add('hidden');
+        document.getElementById('rideTone').pause();
+    }
+
+    // Admin Access
+    function promptAdmin() {
+        const pin = prompt("অ্যাডমিন পিন দিন:");
+        if(pin === "787648255") {
+            showScreen('admin');
+            loadDriversForAdmin();
+        } else { alert("ভুল পিন!"); }
+    }
+
+    function loadDriversForAdmin() {
+        db.ref('drivers').on('value', s => {
+            const list = document.getElementById('adminDriverList');
+            list.innerHTML = "";
+            s.forEach(d => {
+                const data = d.val();
+                list.innerHTML += `<div class="card">
+                    <b>${data.name}</b> (${data.type})<br>
+                    📞 ${data.phone} | 📄 RC: ${data.vehNo}<br>
+                    ID: ${data.status === 'active' ? '<span style="color:green">Active</span>' : '<span style="color:red">Inactive</span>'}<br>
+                    <button class="btn" style="background:green; color:white; margin-top:5px; padding:5px;" onclick="toggleDriver('${data.phone}', 'active')">এক্টিভেট</button>
+                    <button class="btn" style="background:red; color:white; margin-top:5px; padding:5px;" onclick="toggleDriver('${data.phone}', 'pending')">ডি-এক্টিভেট</button>
+                </div>`;
+            });
+        });
+    }
+
+    function toggleDriver(ph, status) {
+        db.ref('drivers/' + ph).update({ status: status });
+        alert("ড্রাইভার স্ট্যাটাস আপডেট হয়েছে।");
+    }
+
+</script>
+</body>
+</html>
